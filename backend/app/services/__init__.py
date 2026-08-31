@@ -1,0 +1,1 @@
+"""Service layer: RAG orchestration."""
