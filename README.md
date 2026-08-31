@@ -41,20 +41,20 @@ This application fixes that: it retrieves the actual passages from *your* PDF an
 
 ```mermaid
 flowchart TD
-  U([Researcher]) --> FE[React + Vite UI]
-  FE -->|POST /api/documents/upload (multipart)| API[FastAPI backend]
-  FE -->|POST /api/query (JSON)| API
-  API --> ING[Ingestion: pypdf extraction → cleaning → chunking with page metadata]
-  ING --> EMB[OpenAI embeddings — 1536-d vectors]
-  EMB --> FAISS[(FAISS index + chunk metadata, persisted to disk)]
-  API --> QEMB[Embed question — same model]
+  U(["Researcher"]) --> FE["React + Vite UI"]
+  FE -->|"POST /api/documents/upload (multipart)"| API["FastAPI backend"]
+  FE -->|"POST /api/query (JSON)"| API
+  API --> ING["Ingestion: pypdf extraction → cleaning → chunking with page metadata"]
+  ING --> EMB["OpenAI embeddings: 1536-d vectors"]
+  EMB --> FAISS[("FAISS index + chunk metadata, persisted to disk")]
+  API --> QEMB["Embed question with the same model"]
   QEMB --> FAISS
-  FAISS --> RET[Top-k cosine search + relevance threshold]
-  RET --> PROMPT[Prompt builder: system rules + numbered context + question]
-  PROMPT --> LLM[LLM API (gpt-4o-mini, temp 0.2)]
-  LLM --> RESP[Answer + [1] citations → sources: file + page]
+  FAISS --> RET["Top-k cosine search + relevance threshold"]
+  RET --> PROMPT["Prompt builder: system rules + numbered context + question"]
+  PROMPT --> LLM["LLM API: gpt-4o-mini, temperature 0.2"]
+  LLM --> RESP["Answer with [1] citations mapped to file + page"]
   RESP --> FE
-  API -. optional .-> MONGO[(MongoDB: document registry, sessions, messages)]
+  API -.->|"optional"| MONGO[("MongoDB: document registry, sessions, messages")]
 ```
 
 [SVG version](docs/architecture.svg) · [Original blueprint](docs/00-project-blueprint.md)
@@ -245,14 +245,7 @@ curl -X POST http://localhost:8000/api/query \
 >
 > **Sources:** `[1] sample_paper.pdf · p. 3 · 0.42` · `[2] sample_paper.pdf · p. 4 · 0.38`
 
-## Screenshots
 
-Add screenshots here after your first local run (browser at `http://localhost:5173`):
-
-1. `docs/screenshots/upload.png` — sidebar with a paper indexed
-2. `docs/screenshots/chat.png` — a grounded answer with source chips
-
-(No placeholder images are committed — screenshots must show the real UI.)
 
 ## Performance / Evaluation
 
@@ -287,13 +280,7 @@ So the **local pipeline is not the bottleneck**: end-to-end latency is dominated
 - RAG evaluation harness (faithfulness/answer-relevance metrics on a question set)
 - Optional: LangGraph agentic workflow (multi-step literature review)
 
-## Responsible AI Considerations
 
-- **Grounding by construction:** the LLM is instructed to use *only* the retrieved context; retrieved text is labeled untrusted data (prompt-injection guard).
-- **Refusal over guessing:** below the similarity threshold the system never calls the LLM.
-- **Verifiable output:** every answer carries page-level citations; cited vs. merely-retrieved sources are distinguished in the UI.
-- **Inference labeling:** anything beyond the context must be labeled `(inference)` by the prompt contract.
-- **Human in the loop:** citations exist so a reader can verify claims in the source document — the app assists, it does not replace reading.
 
 ## Deployment (optional)
 
@@ -313,19 +300,6 @@ cd backend && ../.venv/bin/python -m pytest tests -v   # 23 tests, no key, no ne
 
 Coverage: health/meta endpoints; upload happy path; wrong type, empty file, oversized file, scanned PDF, corrupted PDF; missing API key (503, no partial state); document deletion; two-document indexing; retrieval ranking and cross-document search; metadata integrity; grounded answers with citations; **refusal path (LLM never called)**; LLM failure → 502; Pydantic validation; session CRUD and history persistence.
 
-## Publishing to GitHub
-
-```bash
-cd research-paper-ai-assistant
-git init
-git add .
-git commit -m "Research Paper AI Assistant: FastAPI RAG backend + React frontend with tests"
-git branch -M main
-git remote add origin https://github.com/<you>/research-paper-ai-assistant.git
-git push -u origin main
-```
-
-Double-check `git status` shows **no** `.env` and no `data/` contents before pushing.
 
 ## License
 
@@ -333,4 +307,4 @@ Double-check `git status` shows **no** `.env` and no `data/` contents before pus
 
 ## Author
 
-Your Name — built as a portfolio project for AI-native full-stack engineering.
+Tamanna Das— built as a portfolio project for AI-native full-stack engineering.
