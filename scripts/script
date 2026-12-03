@@ -1,0 +1,57 @@
+"""Benchmark FAISS build + search time for the vector store setup used in the app.
+
+Same setup as backend/app/rag/vector_store.py:
+L2-normalized float32 vectors in an IndexFlatIP (inner product == cosine).
+
+Usage (from repo root, inside the venv):
+    python scripts/benchmark.py
+    python scripts/benchmark.py --n 20000 --dim 1536 --k 10 --queries 100
+"""
+from __future__ import annotations
+
+import argparse
+import time
+
+import faiss
+import numpy as np
+
+
+def normalize(v: np.ndarray) -> np.ndarray:
+    return v / np.maximum(np.linalg.norm(v, axis=1, keepdims=True), 1e-12)
+
+
+def main() -> None:
+    p = argparse.ArgumentParser()
+    p.add_argument("--n", type=int, default=20_000, help="vectors in the index")
+    p.add_argument("--dim", type=int, default=1536, help="embedding dimension")
+    p.add_argument("--k", type=int, default=10, help="top-k per search")
+    p.add_argument("--queries", type=int, default=100, help="number of searches")
+    p.add_argument("--seed", type=int, default=42)
+    args = p.parse_args()
+
+    rng = np.random.default_rng(args.seed)
+    data = normalize(rng.standard_normal((args.n, args.dim)).astype("float32"))
+    queries = normalize(rng.standard_normal((args.queries, args.dim)).astype("float32"))
+
+    t0 = time.perf_counter()
+    index = faiss.IndexFlatIP(args.dim)
+    index.add(data)
+    build_ms = (time.perf_counter() - t0) * 1000
+
+    index.search(queries[:1], args.k)  # warm-up
+    times = []
+    for q in queries:
+        t = time.perf_counter()
+        index.search(q.reshape(1, -1), args.k)
+        times.append((time.perf_counter() - t) * 1000)
+
+    times = np.array(times)
+    print(f"faiss {faiss.__version__} | IndexFlatIP | {args.n:,} x {args.dim}-d | top-{args.k}")
+    print(f"build: {build_ms:.1f} ms")
+    print(f"search: avg {times.mean():.2f} ms | p50 {np.percentile(times, 50):.2f} ms "
+          f"| p95 {np.percentile(times, 95):.2f} ms  ({args.queries} queries, single query each)")
+    print(f"index memory: ~{args.n * args.dim * 4 / 1e6:.0f} MB (float32)")
+
+
+if __name__ == "__main__":
+    main()
